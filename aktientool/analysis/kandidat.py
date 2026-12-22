@@ -41,6 +41,7 @@ OUTLIER_GROWTH = 0.60
 FINANCIALS = "Finanzen"
 MAX_REASONS = 3
 HIGH_PE = 35
+WEAK_YEAR = -0.05  # Momentum 12-1; knapp unter null ist kein Gegenargument
 
 LEVELS = {
     "kandidat": ("Kandidat", "good", "Alle Pflichtkriterien sind erfüllt. Jetzt das Geschäftsmodell verstehen, die Gegenargumente prüfen und mit Alternativen vergleichen."),
@@ -173,7 +174,7 @@ def reasons(row: dict, numbers: bool = True) -> tuple[list[str], list[str]]:
         signs -= 1
     elif _num(mom) and mom <= 0:
         contra.append(f"Kurs {_pct(abs(mom))} unter der 200-Tage-Linie" if mom <= -0.005 else "Kurs knapp unter der 200-Tage-Linie")
-    elif _num(mom121) and mom121 < 0:
+    elif _num(mom121) and mom121 <= WEAK_YEAR:
         contra.append("Kurs über zwölf Monate gefallen")
     if signs > 0:
         contra.append("Analysten erwarten deutlich langsameres Wachstum als bisher")

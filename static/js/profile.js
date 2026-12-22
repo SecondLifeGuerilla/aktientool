@@ -254,7 +254,7 @@ function verdictBox(p) {
   const list = (items, sign, cls) => `<ul class="${cls}">${items.map((t) => `<li><span aria-hidden="true">${sign}</span><span>${esc(t)}</span></li>`).join("")}</ul>`;
   const mark = (c) => (c.skip ? ["na", "–"] : c.ok === true ? ["ok", "✓"] : c.ok === false ? ["no", "✗"] : ["na", "–"]);
   const passed = k.criteria.filter((c) => c.ok === true || c.skip).length;
-  return `<div class="verdict ${k.status}">
+  return `<div class="verdict">
     <div class="verdict-head"><span class="badge ${k.status}">${esc(k.label)}</span>
       <span class="muted">Strategie ${esc(STRATEGY_LABELS[strategyKey()])}</span></div>
     <p>${esc(k.text)}</p>

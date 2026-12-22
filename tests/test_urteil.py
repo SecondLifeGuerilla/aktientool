@@ -64,6 +64,11 @@ class TestReasons:
         assert a["contra"] == [] and "8,1 %" in a["weak"]
 
 
+    def test_a_flat_year_is_no_objection(self):
+        assert kandidat.reasons({**GOOD, "d_mom121": -0.003})[1] == []
+        assert kandidat.reasons({**GOOD, "d_mom121": -0.08})[1] == ["Kurs über zwölf Monate gefallen"]
+
+
 class TestLists:
     rows = [
         {**GOOD, "symbol": "A", "d_exp_lo": 0.10}, {**GOOD, "symbol": "B", "d_exp_lo": 0.14},
