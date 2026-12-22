@@ -21,7 +21,8 @@ class SymbolNotFound(Exception):
 
 
 # Aufbau der Rohdaten; ältere Cache-Dateien ohne die neueren Felder werden neu geladen
-RAW_VERSION = 3
+# 4: Gewinn je Aktie und Aktienzahl notfalls aus Jahresüberschuss und Bilanz (fill_per_share)
+RAW_VERSION = 4
 
 
 INFO_KEYS = [
@@ -113,6 +114,45 @@ def _statement(df: pd.DataFrame | None, mapping: dict[str, list[str]]) -> dict[s
                         row[field] = v
                         break
     return out
+
+
+SPLIT_TOLERANCE = 0.25  # so genau muss ein Sprung der Aktienzahl zum Split passen
+
+
+def _split_adjusted_shares(annual: dict[str, dict], splits: list) -> dict[str, float]:
+    """Aktienzahl laut Bilanz je Stichtag, auf den heutigen Stand der Splits gebracht.
+
+    Yahoo passt ältere Bilanzen nicht immer an spätere Splits an. Springt die Zahl zwischen zwei Stichtagen genau um
+    das Verhältnis eines Splits, der dazwischen lag, werden alle älteren Werte damit multipliziert."""
+    days = sorted((d for d, f in annual.items() if f.get("shares_out")), reverse=True)
+    out: dict[str, float] = {}
+    factor = 1.0
+    for i, day in enumerate(days):
+        if i:
+            newer = days[i - 1]
+            ratio = math.prod(r for d, r in splits if day < d <= newer and r and r > 0)
+            jump = annual[newer]["shares_out"] / annual[day]["shares_out"]
+            if abs(math.log(ratio)) > 0.05 and abs(math.log(jump / ratio)) < SPLIT_TOLERANCE < abs(math.log(jump)):
+                factor *= ratio
+        out[day] = annual[day]["shares_out"] * factor
+    return out
+
+
+def fill_per_share(annual: dict[str, dict], splits: list) -> list[str]:
+    """Fehlende Aktienzahl und fehlender Gewinn je Aktie aus Bilanz und Jahresüberschuss, in `annual` ergänzt.
+
+    Yahoo liefert einzelne Felder zeitweise leer (Dezember 2026: Gewinn je Aktie und Aktienzahl aller Aktien). Ohne
+    Ersatz fielen dann alle Geschäftsjahre weg, obwohl Gewinn, Cashflow und Bilanz vorliegen. Gibt die Stichtage
+    zurück, deren Gewinn je Aktie berechnet ist."""
+    derived = []
+    shares = _split_adjusted_shares(annual, splits)
+    for day, f in annual.items():
+        if not f.get("shares") and shares.get(day):
+            f["shares"] = shares[day]
+        if f.get("eps") is None and f.get("net_income") is not None and f.get("shares"):
+            f["eps"] = f["net_income"] / f["shares"]
+            derived.append(day)
+    return sorted(derived)
 
 
 def isin(symbol: str) -> str | None:
@@ -255,6 +295,7 @@ def load(symbol: str, light: bool = False) -> dict:
                         (_safe(lambda: t.balance_sheet), BALANCE_MAP)):
         for day, fields in _statement(df, mapping).items():
             annual.setdefault(day, {}).update(fields)
+    derived = fill_per_share(annual, splits)
     annual = {d: f for d, f in annual.items() if f.get("eps") is not None or f.get("ocf") is not None}
 
     ttm = {}
@@ -282,6 +323,7 @@ def load(symbol: str, light: bool = False) -> dict:
         "dividends": dividends,
         "splits": splits,
         "annual": annual,
+        "eps_derived": derived,  # Stichtage, deren Gewinn je Aktie aus Jahresüberschuss ÷ Aktienzahl berechnet ist
         "ttm": ttm,
         "estimates": estimates,
         "revisions": _revisions(t),

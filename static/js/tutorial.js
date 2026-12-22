@@ -637,6 +637,7 @@ const kickerOf = (L) => (L.page ? `Kurz-Tour · ${L.short}` : `Lektion ${L.n} ·
 // ---------------------------------------------------------------- Kauf-Checkliste
 const TRAP_ITEM = "Keine Warnung vor einer Value-Falle";
 // Schwellen nach den Regeln des Tools (Fazit, Scorecard, Bewertung). ok: true erfüllt, false nicht erfüllt, null nicht prüfbar.
+const DATA_ITEM = "Bilanzdaten über mindestens 5 Jahre";
 function checklist(p, key) {
   const items = [];
   const add = (group, label, ok, value, note = "") => items.push({ group, label, ok, value, note });
@@ -647,7 +648,7 @@ function checklist(p, key) {
   const years = p.data?.fundamental_years;
   const short = q.short || (!F.isNum(q.stability) && !q.loss_making);
 
-  add("Datenbasis", "Bilanzdaten über mindestens 5 Jahre", F.isNum(q.years) && q.years >= 4.8, years ? `${years[0]}–${years[1]}` : "keine",
+  add("Datenbasis", DATA_ITEM, F.isNum(q.years) && q.years >= 4.8, years ? `${years[0]}–${years[1]}` : "keine",
     esc(p.data?.fundamentals_source || ""));
 
   // überwiegend Verluste: klar nicht erfüllt (statt „nicht prüfbar“)
@@ -668,7 +669,7 @@ function checklist(p, key) {
     debt.applicable === false ? "bei Banken und Versicherungen nicht berechnet" : debt.infinite ? "Schulden ohne positiven Free Cashflow" : "");
 
   if (!v.available) {
-    add("Preis", "Fairer Wert berechenbar", false, "nein", esc(v.reason || ""));
+    add("Preis", "Fairer Wert berechenbar", v.no_data ? null : false, v.no_data ? "Daten fehlen" : "nein", esc(v.reason || ""));
   } else {
     const per = v.periods[v.default_period];
     const unsure = v.dip_now || v.short_history;
@@ -690,7 +691,7 @@ function checklist(p, key) {
   const mom = p.price?.momentum;
   add("Rückenwind", "Kurs über der 200-Tage-Linie", F.isNum(mom) ? mom > 0 : null, F.signedPct(mom, 1), "kein Muss für langfristige Anleger");
 
-  const sc = (p.scorecard || []).find((s) => s.key === key);
+  const sc = v.no_data ? null : (p.scorecard || []).find((s) => s.key === key);
   add("Strategie", `Scorecard ${STRATEGIES[key].label} mindestens 7 von 10`, sc ? sc.score >= 7 : null, sc ? `${sc.score} / 10` : "–");
   if (key !== "earnings_growth") {
     if (!d.pays) {
@@ -721,7 +722,9 @@ function rate(items) {
   const priceBad = group("Preis").some((i) => !i.ok);
   let verdict;
   const trapped = items.some((i) => i.label === TRAP_ITEM && i.ok === false);
-  if (checked.length < items.length / 2) {
+  if (items.some((i) => i.label === DATA_ITEM && i.value === "keine")) {
+    verdict = ["neutral", "Nicht beurteilbar: Daten fehlen", "Für diese Aktie liegen derzeit keine Jahresabschlüsse vor. Das ist kein Urteil über das Unternehmen; schauen Sie in einigen Tagen noch einmal nach."];
+  } else if (checked.length < items.length / 2) {
     verdict = ["neutral", "Kaum prüfbar", "Für zu viele Punkte fehlen Daten. Sehen Sie sich das Profil genau an oder üben Sie mit einer Aktie mit längerer Historie."];
   } else if (trapped) {
     // billig und trotzdem kein Kauf: Der niedrige Kurs hat womöglich einen guten Grund

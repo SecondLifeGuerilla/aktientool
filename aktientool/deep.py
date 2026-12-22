@@ -27,9 +27,12 @@ ERROR_RETRY = 24 * 3600  # fehlgeschlagene Aktien erst nach einem Tag erneut ver
 # 2: keine Gewinnstabilität bei überwiegenden Verlusten.
 # 3: SEC-Daten im täglichen Workflow (vorher lehnte die SEC dessen Kennung ab, alle US-Aktien hatten nur 3 bis 4 Jahre
 #    von Yahoo), dazu vorsichtige Rendite, Warnzeichen, Ø-Kapitalrendite und Monatskurse für den Rückblick.
+# 4: Gewinn je Aktie notfalls aus der Bilanz (Yahoo lieferte ihn im Dezember 2026 leer). Nur Einträge ohne Bilanzdaten
+#    werden deshalb vorgezogen erneuert (siehe _outdated); alle anderen gelten weiter.
 # Einträge einer älteren Version werden beim nächsten Durchgang erneuert statt erst nach einer Woche; bis dahin
 # bleiben ihre Werte in der Weltauswahl sichtbar.
-VERSION = 3
+VERSION = 4
+FULL_REFRESH_BELOW = 3  # Einträge älterer Fassungen fehlen ganze Felder: immer erneuern
 
 _lock = threading.Lock()
 _state = {"running": False, "paused": False, "done": 0, "total": 0, "fresh": 0, "current": None, "errors": 0,
@@ -70,6 +73,7 @@ def compact(row: dict) -> dict:
         "p": r(row.get("price"), 6),
         "stab": r(row.get("earnings_stability")), "growth": r(row.get("earnings_growth")),
         "years": r(row.get("quality_years"), 1), "short": bool(row.get("quality_short")),
+        "nodata": True if row.get("no_data") else None,  # keine Jahresabschlüsse von der Quelle bekommen
         "loss": True if row.get("loss_making") else None,  # überwiegend Verluste: keine Stabilität, aber prüfbar
         # „SEC EDGAR + Yahoo Finance“ -> „SEC“, „ESEF-Jahresberichte + …“ -> „ESEF“
         "src": (row.get("fundamentals_source") or "").split(" ")[0].split("-")[0] or None,
@@ -107,6 +111,11 @@ def merge_into(world_row: dict, d: dict) -> None:
         out["d_short"] = 1
     if d.get("loss"):
         out["d_loss"] = 1
+    if d.get("nodata") or (not d.get("years") and not d.get("loss") and d.get("src") == "Yahoo"):
+        # keine Jahresabschlüsse: Die Scorecard hätte fehlende Werte als 0 gezählt und die Aktie schlecht aussehen lassen
+        out["d_nodata"] = 1
+        for key in ("d_sc_inc", "d_sc_dg", "d_sc_eg"):
+            out.pop(key, None)
     if d.get("debt_inf"):
         out["d_debt"] = 99.0  # „nie tilgbar“ als sehr großer Wert, damit Filter „höchstens x Jahre“ greifen
     if d.get("dy") is not None and d.get("net_div") is not None:
@@ -137,13 +146,21 @@ def mtime() -> float:
     return cache_mtime(config.DEEP_KEY) or 0.0
 
 
+def _outdated(entry: dict) -> bool:
+    """Von einer älteren Fassung berechnet und deshalb zu erneuern: Es fehlen Felder oder die Bilanzdaten."""
+    v = entry.get("v", 1)
+    return "err" not in entry and (v < FULL_REFRESH_BELOW or (v < VERSION and not entry.get("years")))
+
+
 def _is_fresh(entry: dict | None, now: float) -> bool:
-    if not entry:
-        return False
-    if "err" not in entry and entry.get("v", 1) < VERSION:
+    if not entry or _outdated(entry):
         return False
     ttl = ERROR_RETRY if "err" in entry or entry.get("sec_err") else config.TTL_DEEP
     return now - entry.get("t", 0) < ttl
+
+
+def _gap(entry: dict | None) -> bool:
+    return not entry or _outdated(entry)
 
 
 def _run(universe: list[dict]) -> None:
@@ -233,6 +250,8 @@ def run_for(universe: list[dict], seconds: float) -> dict:
         _load()
         _store["paused"] = False
         now = time.time()
+        # Aktien ohne Ergebnis oder ohne Bilanzdaten zuerst, sonst größte zuerst (die Sortierung ist stabil)
+        universe = sorted(universe, key=lambda u: not _gap(_store["rows"].get(u["symbol"])))
         fresh = sum(_is_fresh(_store["rows"].get(u["symbol"]), now) for u in universe)
         _state.update(running=True, paused=False, done=0, total=len(universe), fresh=fresh, errors=0, sec_errors=0,
                       started=now, finished=None, last_error=None)
@@ -263,7 +282,7 @@ def status(universe_size: int | None = None) -> dict:
         now = time.time()
         valid = [r for r in _store["rows"].values() if "err" not in r]
         st["analysed"] = len(valid)
-        st["stale"] = sum(now - r.get("t", 0) >= config.TTL_DEEP or r.get("v", 1) < VERSION for r in valid)
+        st["stale"] = sum(now - r.get("t", 0) >= config.TTL_DEEP or _outdated(r) for r in valid)
         # belastbar: Gewinnreihe über mindestens fünf Jahre (Stabilität und fairer Wert sind dann aussagekräftig)
         st["long_history"] = sum(1 for r in valid if r.get("stab") is not None and not r.get("short"))
     st["universe"] = universe_size

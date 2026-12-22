@@ -46,7 +46,7 @@ LOSS_RELIABILITY = "von Verlusten geprägt"
 
 
 def build(quality: dict, valuation_rating: dict | None, momentum: float | None, scorecard: list[dict],
-          warning_signs: dict | None = None) -> dict:
+          warning_signs: dict | None = None, no_data: bool = False) -> dict:
     short = quality.get("short", False)  # weniger als ~5 Jahre: kein Urteil über Zuverlässigkeit und Wachstum
     reliability = (LOSS_RELIABILITY if quality.get("loss_making")
                    else SHORT_RELIABILITY if short else earnings_reliability(quality.get("stability")))
@@ -59,14 +59,19 @@ def build(quality: dict, valuation_rating: dict | None, momentum: float | None, 
             "earnings_growth": "Fans hoher Kursgewinne"}
 
     parts = []
-    if best and best["score"] >= 6 and reliability in ("äußerst zuverlässig", "zuverlässig"):
+    if no_data:
+        parts.append("Für diese Aktie fehlen derzeit die Jahresabschlüsse. Gewinnentwicklung, fairer Wert und Scores lassen "
+                     "sich deshalb nicht beurteilen; das ist kein Urteil über das Unternehmen.")
+    elif best and best["score"] >= 6 and reliability in ("äußerst zuverlässig", "zuverlässig"):
         parts.append(f"Dank der {reliability.replace('äußerst ', '')}en Gewinnentwicklung scheint die Aktie als "
                      f"langfristiges Investment besonders für {fans[best['key']]} interessant.")
     elif best and best["score"] >= 6:
         parts.append(f"Die Aktie passt am ehesten zu {fans[best['key']]}, die Gewinnentwicklung ist aber {reliability or 'unklar'}.")
     else:
         parts.append("Für keine der drei Strategien erreicht die Aktie einen guten Score.")
-    if valuation_rating and valuation_rating["label"] == "nicht aussagekräftig":
+    if no_data:
+        pass  # der Satz oben sagt schon, warum es keine Bewertung gibt
+    elif valuation_rating and valuation_rating["label"] == "nicht aussagekräftig":
         parts.append("Die Bewertung ist derzeit nicht aussagekräftig, weil Gewinn bzw. Cashflow gerade vorübergehend "
                      "eingebrochen sind.")
     elif valuation_rating and valuation_rating["label"] == "unsicher (kurze Historie)":

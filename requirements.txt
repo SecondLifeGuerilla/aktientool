@@ -1,4 +1,4 @@
 flask>=3.1
-yfinance>=1.7
+yfinance>=1.9  # ab 1.9: Ersatz für Felder, die Yahoo seit Dezember 2026 leer liefert (Gewinn je Aktie, Aktienzahl)
 pandas>=2.2
 numpy>=2.0

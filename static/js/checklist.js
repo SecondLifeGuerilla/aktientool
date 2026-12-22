@@ -38,7 +38,8 @@ export function rowChecklist(r, key = strategyKey()) {
   add("Qualität", "Schulden in höchstens 4 Jahren tilgbar", n(r.d_debt) ? r.d_debt <= 4 : null);
 
   if (!n(r.d_dev) && !r.d_rating) {
-    add("Preis", "Fairer Wert berechenbar", false);
+    // ohne Jahresabschlüsse ist der faire Wert nicht „nicht berechenbar“, sondern unbekannt
+    add("Preis", "Fairer Wert berechenbar", r.d_nodata ? null : false);
   } else {
     const unsure = !n(r.d_dev); // Kennzahl gerade eingebrochen oder kurze Historie
     add("Preis", "Kurs höchstens 10 % über dem fairen Wert", unsure ? null : r.d_dev <= 0.1);

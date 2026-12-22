@@ -254,21 +254,21 @@ function glance(p) {
   const rel = s.earnings.reliability;
   const earnSub = q.loss_making ? `Verlust in ${q.losses} von ${q.count} Geschäftsjahren`
     : [F.isNum(q.stability) ? `Stabilität ${F.stability(q.stability)}` : null,
-      F.isNum(q.growth) ? `Gewinn ${F.signedPct(q.growth, 1)} pro Jahr` : null].filter(Boolean).join(" · ") || "zu wenige Geschäftsjahre";
+      F.isNum(q.growth) ? `Gewinn ${F.signedPct(q.growth, 1)} pro Jahr` : null].filter(Boolean).join(" · ") || (v.no_data ? "Jahresabschlüsse fehlen" : "zu wenige Geschäftsjahre");
   const low = v.expected?.cautious?.by_period?.[v.default_period];
   const expText = F.isNum(exp)
     ? `<br>${term("erwartete_rendite", "erwartete Rendite")} <span class="${returnClass(exp, low, uncertain)}">${returnRange(exp, low)} pro Jahr</span>` : "";
   const valSub = per ? `Kurs ${F.signedPct(per.deviation, 0)} vs. ${term("fairer_wert", "fairer Wert")} ${F.money(per.fair_value, p.currency)}${expText}`
-    : "kein fairer Wert berechenbar";
+    : v.no_data ? "Jahresabschlüsse fehlen" : "kein fairer Wert berechenbar";
   const cards = [...p.scorecard].sort((a, b) => b.score - a.score);
   const best = cards[0];
-  const fit = best && best.score >= 6;
+  const fit = !v.no_data && best && best.score >= 6;
   const mom = p.price.momentum;
   const tiles = [
     tile(term("gewinnstabilitaet", "Gewinnentwicklung"), badge(rel ? { label: rel, status: RELIABILITY_STATUS[rel] || "neutral" } : null), earnSub),
     tile("Bewertung", badge(s.valuation || { label: "nicht bewertbar", status: "neutral" }), valSub),
-    tile(term("scorecard", "Passt am besten zu"), fit ? esc(best.label) : '<span class="muted">keiner Strategie</span>',
-      `Scores 1–10: ${cards.map((c) => `${esc(c.label)} <b>${c.score}</b>`).join(" · ")}`),
+    tile(term("scorecard", "Passt am besten zu"), fit ? esc(best.label) : `<span class="muted">${v.no_data ? "nicht beurteilbar" : "keiner Strategie"}</span>`,
+      v.no_data ? "ohne Jahresabschlüsse keine Scores" : `Scores 1–10: ${cards.map((c) => `${esc(c.label)} <b>${c.score}</b>`).join(" · ")}`),
     tile(term("momentum", "Stimmung"), badge(s.sentiment),
       F.isNum(mom) ? `Kurs ${F.pct(Math.abs(mom), 1)} ${mom >= 0 ? "über" : "unter"} der 200-Tage-Linie` : "zu kurze Kurshistorie"),
   ].join("");
@@ -974,6 +974,12 @@ function critEnds(c) {
 
 function scorecard(p) {
   const basic = isBasic();
+  if (p.valuation.no_data) {
+    // fehlende Werte würden als 0 zählen: Das Ergebnis wäre ein schlechter Score ohne jede Grundlage
+    return `<section class="section" id="sec-scorecard">
+      <h2>Eignet sich die ${esc(p.name)} Aktie für Ihre Anlagestrategie? <small class="muted">${term("scorecard", "Was ist das?")}</small></h2>
+      <p class="lead">Für ${esc(p.name)} fehlen derzeit die Jahresabschlüsse. Ohne Gewinnreihe gibt es keine Scores.</p></section>`;
+  }
   const cards = p.scorecard.map((s) => {
     const crits = basic ? "" : s.criteria.map((c) => {
       const [lo, hi] = critEnds(c);
@@ -1201,9 +1207,10 @@ function fairValue(p) {
   const v = p.valuation;
   if (!v.available) {
     return `<section class="section" id="sec-fairvalue"><h2>Wie hoch ist der faire Wert der ${esc(p.name)} Aktie?</h2>
-      <p class="lead">Für ${esc(p.name)} lässt sich kein verlässlicher ${term("fairer_wert", "fairer Wert")} berechnen: Weder Gewinn noch
-        operativer Cashflow waren über die letzten Jahre überwiegend positiv${isBasic() ? "" : " (Einzelheiten im Abschnitt Bewertung)"}.
-        Ein Durchschnitts-KGV aus wenigen Gewinnmonaten wäre keine tragfähige Grundlage.</p>
+      <p class="lead">Für ${esc(p.name)} lässt sich kein verlässlicher ${term("fairer_wert", "fairer Wert")} berechnen: ${v.no_data
+        ? "Die Jahresabschlüsse fehlen in der kostenlosen Quelle. Das sagt nichts über das Unternehmen aus."
+        : `Weder Gewinn noch operativer Cashflow waren über die letzten Jahre überwiegend positiv${isBasic() ? "" : " (Einzelheiten im Abschnitt Bewertung)"}.
+        Ein Durchschnitts-KGV aus wenigen Gewinnmonaten wäre keine tragfähige Grundlage.`}</p>
       ${F.isNum(p.analysts.target_mean) ? `<div class="grid tiles">${tile(term("kursziel", "Analysten-Kursziel"), F.money(p.analysts.target_mean, p.currency),
         `${F.signedPct(p.analysts.upside, 1)} · ${F.int(p.analysts.count)} Analysten`)}</div>` : ""}
       ${isBasic() ? "" : dcfCard(p)}

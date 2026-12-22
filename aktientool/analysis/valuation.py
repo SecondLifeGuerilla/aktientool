@@ -245,6 +245,10 @@ NO_BASIS = ("Keine verlässliche Bewertung möglich: Für einen fairen Wert muss
             "denen die Kennzahl vorübergehend eingebrochen war). Das trifft hier auf keine Kennzahl zu.")
 
 
+NO_DATA = ("Keine Bewertung möglich, weil die Jahresabschlüsse fehlen: Die kostenlosen Quellen liefern für diese Aktie "
+           "derzeit weder Gewinn noch operativen Cashflow je Geschäftsjahr. Das sagt nichts über das Unternehmen aus.")
+
+
 def _candidate(key: str, label: str, multiple_label: str, pts: list, current: float | None) -> dict:
     if current is None and pts:
         current = pts[-1][1]
@@ -384,8 +388,10 @@ def build(close: pd.Series, price: float, annual: list[dict], ttm: dict, estimat
                     "losses": mostly_losses(c), "years": c["years"], "issue": issues[c["key"]]} for c in candidates]
     if best is None:
         shown, missing = _multiples(close, price, candidates)
+        # Fehlende Daten sind kein Urteil über das Unternehmen: eigener Text statt „Gewinn war negativ“
+        no_data = not any(c["points"] for c in primary)
         return {"available": False, "stabilities": stabilities, "multiples": shown, "multiples_missing": missing,
-                "reason": NO_BASIS}
+                "no_data": no_data, "reason": NO_DATA if no_data else NO_BASIS}
 
     # Verläufe aller Kennzahlen, damit z. B. bei Bewertung über den Cashflow trotzdem der KGV-Verlauf sichtbar ist
     multiples, missing = _multiples(close, price, candidates, best)

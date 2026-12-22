@@ -308,10 +308,17 @@ def build_profile(symbol: str, refresh: bool = False, light: bool = False, isin:
     })
 
     fund_years = sorted({r["end"].year for r in annual})
-    if len(fund_years) < 6:
+    no_data = bool(val.get("no_data"))
+    if no_data:
+        warnings.append("Für diese Aktie fehlen derzeit die Jahresabschlüsse (kostenlose Quelle). Gewinnstabilität, "
+                        "fairer Wert und Scores lassen sich deshalb nicht beurteilen.")
+    elif len(fund_years) < 6:
         warnings.append(f"Nur {len(fund_years)} Jahre Fundamentaldaten verfügbar (kostenlose Quelle). Gewinnstabilität "
                         "und -wachstum zählen in der Scorecard deshalb höchstens neutral, und die Aktie wird nicht als "
                         "über- oder unterbewertet eingeordnet.")
+    if raw.get("eps_derived") and any(r["source"] == "Yahoo" for r in annual):
+        warnings.append("Yahoo meldet den Gewinn je Aktie nicht für alle Jahre; er ist dort aus Jahresüberschuss und "
+                        "Aktienzahl berechnet und kann leicht vom gemeldeten Wert abweichen.")
     quote_major = fx.split_currency(quote_ccy)[0]
     if fin_ccy and quote_major and fin_ccy != quote_major:
         warnings.append(f"Bilanzwährung {fin_ccy}, Kurswährung {quote_major}: Fundamentaldaten wurden zum Wechselkurs "
@@ -398,7 +405,7 @@ def build_profile(symbol: str, refresh: bool = False, light: bool = False, isin:
         "scorecard": cards,
         # Warnzeichen für eine mögliche Value-Falle (Wachstumsbruch, fallende Schätzungen, gebrochener Trend)
         "trap": warning_signs,
-        "summary": summary.build(quality, period["rating"] if period else None, mom, cards, warning_signs),
+        "summary": summary.build(quality, period["rating"] if period else None, mom, cards, warning_signs, no_data),
     }
     return _clean(profile)
 
@@ -422,6 +429,7 @@ def summary_row(symbol: str, refresh: bool = False, light: bool = False, isin: s
         "fundamental_points": p["quality"]["count"], "quality_years": p["quality"]["years"],
         "quality_short": p["quality"]["short"],
         "loss_making": p["quality"]["loss_making"],
+        "no_data": bool(val.get("no_data")),  # keine Jahresabschlüsse: Scores wären ein Urteil ohne Grundlage
         "fundamentals_source": p["data"]["fundamentals_source"],
         "sec_failed": p["data"].get("sec_failed", False),
         "div_yield": p["facts"]["dividend_yield"],
@@ -461,7 +469,7 @@ def summary_row(symbol: str, refresh: bool = False, light: bool = False, isin: s
         "earnings_date": p["facts"]["earnings_date"],
         "ex_dividend_date": p["facts"]["ex_dividend_date"],
         "dividend_pay_date": p["facts"]["dividend_pay_date"],
-        "scores": {s["key"]: s["score"] for s in p["scorecard"]},
+        "scores": {} if val.get("no_data") else {s["key"]: s["score"] for s in p["scorecard"]},
     }
     if light:
         # Hintergrundlauf: Monatsschlusskurse für den Rückblick im Score-Check (die Kurshistorie ist ohnehin geladen)

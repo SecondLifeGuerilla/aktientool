@@ -58,3 +58,8 @@ jobs:
       - name: Ergebnis veröffentlichen
         if: ${{ !cancelled() }}
         run: 'bash scripts/veroeffentlichen.sh out "Daten - Tiefenanalyse"'
+
+      # läuft nach dem Veröffentlichen und hält nichts auf: Bei einer Datenlücke wird der Lauf rot, GitHub schickt eine Mail
+      - name: Datenprüfung
+        if: ${{ !cancelled() }}
+        run: python scripts/datenpruefung.py --out out

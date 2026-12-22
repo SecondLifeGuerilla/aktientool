@@ -46,9 +46,9 @@ const ROWS = [
   ["Schätzungen 90 Tage", "revisionen", (p) => p.analysts.revisions?.change90, (v) => F.signedPct(v, 1), 1],
   ["Analysten-Kursziel", "kursziel", (p) => p.analysts.upside, (v) => F.signedPct(v, 1), 1],
   ["Scorecard"],
-  ["Gewinnwachstum", "scorecard", (p) => p.scorecard.find((s) => s.key === "earnings_growth")?.score, (v) => (F.isNum(v) ? `${v} / 10` : "–"), 1],
-  ["Dividendenwachstum", "scorecard", (p) => p.scorecard.find((s) => s.key === "dividend_growth")?.score, (v) => (F.isNum(v) ? `${v} / 10` : "–"), 1],
-  ["Dividendenertrag", "scorecard", (p) => p.scorecard.find((s) => s.key === "dividend_income")?.score, (v) => (F.isNum(v) ? `${v} / 10` : "–"), 1],
+  ["Gewinnwachstum", "scorecard", (p) => (p.valuation.no_data ? [] : p.scorecard).find((s) => s.key === "earnings_growth")?.score, (v) => (F.isNum(v) ? `${v} / 10` : "–"), 1],
+  ["Dividendenwachstum", "scorecard", (p) => (p.valuation.no_data ? [] : p.scorecard).find((s) => s.key === "dividend_growth")?.score, (v) => (F.isNum(v) ? `${v} / 10` : "–"), 1],
+  ["Dividendenertrag", "scorecard", (p) => (p.valuation.no_data ? [] : p.scorecard).find((s) => s.key === "dividend_income")?.score, (v) => (F.isNum(v) ? `${v} / 10` : "–"), 1],
 ];
 
 export async function renderCompare(root, params, isCurrent) {
