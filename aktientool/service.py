@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from . import config, rueckblick
-from .analysis import business, dcf, fundamentals, metrics, scorecard, summary, tax, trap, valuation
+from .analysis import business, dcf, fundamentals, kandidat, metrics, scorecard, summary, tax, trap, valuation
 from .analysis import dividends as dividends_mod
 from .cache import cache_age, cached, peek
 from .names import SECTORS, industry_de
@@ -412,7 +412,22 @@ def build_profile(symbol: str, refresh: bool = False, light: bool = False, isin:
 
 def summary_row(symbol: str, refresh: bool = False, light: bool = False, isin: str | None = None) -> dict:
     """Kompakte Zeile für Screener, Watchlist, Depot und den Hintergrundlauf über die Weltauswahl."""
-    p = build_profile(symbol, refresh, light, isin)
+    return summarize(build_profile(symbol, refresh, light, isin), light)
+
+
+def judgement(p: dict, world_row: dict | None = None) -> dict:
+    """Urteil je Strategie (analysis/kandidat.py) aus einem Profil (vor der Umrechnung in Euro). Der Weg führt über
+    dieselbe Zeile wie in der Weltauswahl, damit Profil und Kandidatenliste nicht auseinanderlaufen. Der erwartete KGV
+    und der Bewertungs-Score kommen aus der Weltauswahl, das Profil kennt sie nicht."""
+    from . import deep  # deep braucht service
+    row = {"symbol": p["symbol"], "price": p["facts"]["price"], "sector": p["facts"]["sector"],
+           "div_yield": p["facts"]["dividend_yield"], "momentum": p["price"]["momentum"],
+           **{k: v for k, v in (world_row or {}).items() if k in ("forward_pe", "score_value")}}
+    deep.merge_into(row, deep.compact(summarize(p)))
+    return {key: kandidat.assess(row, key) for key in kandidat.STRATEGIES}
+
+
+def summarize(p: dict, light: bool = False) -> dict:
     val = p["valuation"]
     period = val["periods"].get(val["default_period"]) if val.get("available") and val.get("default_period") else None
     div = p["dividends"]

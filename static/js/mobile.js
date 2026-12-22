@@ -2,18 +2,20 @@
 // eigene Startseite, Kopfzeile blendet sich beim Runterscrollen aus, Wischen im Aktienprofil blättert in der Liste.
 // Die Wahl liegt wie Darstellung und Ansicht nur in diesem Browser (localStorage).
 import { browseStep } from "./browse.js";
+import { setShowLeverage, showLeverage } from "./leverage.js";
 import { setViewMode, viewMode } from "./mode.js";
 
 const PHONE = window.matchMedia("(max-width: 640px)");
 const TABS_KEY = "handyTabs";
 const START_KEY = "startseite";
 const MAX_TABS = 4;
-const DEFAULT_TABS = ["start", "welt", "watchlist", "depot"];
+const DEFAULT_TABS = ["start", "kandidaten", "watchlist", "depot"];
 
 const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 // [Schlüssel, Bezeichnung, Ziel, Symbol, nur Profi]
 export const PAGES = [
   ["start", "Start", "#/", I("M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z")],
+  ["kandidaten", "Kandidaten", "#/kandidaten", I("M9 6h11M9 12h11M9 18h11M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17")],
   ["welt", "Weltauswahl", "#/welt", I("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18")],
   ["watchlist", "Watchlist", "#/watchlist", I("M12 4l2.5 5.2 5.5.8-4 4 1 5.5L12 17l-5 2.5 1-5.5-4-4 5.5-.8z")],
   ["depot", "Depot", "#/depot", I("M4 7h16v12H4zM9 7V5h6v2M4 12h16")],
@@ -51,7 +53,8 @@ export function applyStartPage() {
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const adv = (p) => (p[4] ? " adv" : "");
+const LEVERAGE = new Set(["hebel", "callput"]);
+const adv = (p) => (p[4] ? " adv" : LEVERAGE.has(p[0]) ? " lev" : "");
 
 // ---- Tab-Leiste
 const bar = document.createElement("nav");
@@ -122,6 +125,7 @@ function paintSheet() {
           <button type="button" data-mode="basic" aria-pressed="${viewMode() === "basic"}">Basis</button>
           <button type="button" data-mode="advanced" aria-pressed="${viewMode() !== "basic"}">Profi</button>
         </div></div>
+      <div class="sheet-row"><label for="sheet-lev">Hebelprodukte anzeigen</label><input type="checkbox" id="sheet-lev"${showLeverage() ? " checked" : ""}></div>
       <div class="sheet-row"><span>Darstellung</span><button type="button" class="btn" data-act="theme">${esc(theme)}</button></div>
       <div class="sheet-row"><label for="sheet-start">Beim Öffnen starten mit</label>
         <select id="sheet-start">${PAGES.map((p) => `<option value="${p[0]}"${p[0] === startPage() ? " selected" : ""}>${esc(p[1])}</option>`).join("")}</select></div>
@@ -173,6 +177,7 @@ sheet.addEventListener("click", (e) => {
 });
 sheet.addEventListener("change", (e) => {
   if (e.target.id === "sheet-start") save(START_KEY, e.target.value);
+  if (e.target.id === "sheet-lev") { setShowLeverage(e.target.checked); paintSheet(); }
 });
 
 // Sheet nach unten ziehen zum Schließen

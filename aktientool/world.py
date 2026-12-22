@@ -24,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Callable, NamedTuple
 
 from . import config, deep, remote, snapshots, userdata
+from .analysis import kandidat
 from .cache import cache_mtime, peek, store
 from .names import CONTINENTS, COUNTRIES, SECTORS, industry_de
 from .sources import fx, lsx, yahoo_screener
@@ -730,7 +731,7 @@ def _prepared() -> dict | None:
     _payload.update(key=key, raw=raw, gz=gzip.compress(raw, 6), countries=data["countries"],
                     by_symbol={r["symbol"]: r for r in data["stocks"]}, count=len(data["stocks"]),
                     by_name={_plain(r["name"]): r["symbol"] for r in reversed(data["stocks"]) if r.get("name")},
-                    alt=alt, format=data.get("format", 1),
+                    alt=alt, format=data.get("format", 1), built_at=data.get("built_at"),
                     # Reihenfolge der Tiefenanalyse: größte Firmen zuerst
                     universe=[{"symbol": r["symbol"], "isin": r.get("isin")} for r in data["stocks"]])
     return _payload
@@ -762,6 +763,33 @@ def payload(compressed: bool) -> bytes | None:
     data["stocks"] = [_apply_override(r, overrides) for r in data["stocks"]]
     out = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return gzip.compress(out, 5) if compressed else out
+
+
+_candidates: dict = {}  # {(Stand der Daten, Strategie): Ergebnis}, nur ohne eigene Korrekturen
+
+
+def candidates(strategy: str) -> dict | None:
+    """Kandidatenliste (analysis/kandidat.py) für eine Strategie; None, solange die Weltauswahl fehlt."""
+    overrides = userdata.tradable_overrides()
+    with _lock:
+        p = _prepared()
+        if not p:
+            return None
+        key = (p["key"], strategy)
+        if not overrides and key in _candidates:
+            return _candidates[key]
+        rows = list(p["by_symbol"].values())
+        countries, built = p["countries"], p["built_at"]
+    result = kandidat.build([_apply_override(r, overrides) for r in rows], strategy)
+    for name in ("kandidaten", "warten", "kurz"):
+        for e in result[name]:
+            e["country_name"] = (countries.get(e.get("country")) or {}).get("name") or e.get("country")
+    result["built_at"] = built
+    if not overrides:
+        for old in [k for k in _candidates if k[0] != key[0]]:
+            del _candidates[old]
+        _candidates[key] = result
+    return result
 
 
 def stock(symbol: str) -> dict | None:

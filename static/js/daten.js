@@ -2,6 +2,7 @@
 // auf ein anderes Gerät oder in einen anderen Browser übertragen (Import) und löschen.
 import { api } from "./api.js";
 import * as F from "./format.js";
+import { setShowLeverage, showLeverage } from "./leverage.js";
 import * as store from "./store.js";
 import { toast } from "./toast.js";
 
@@ -19,6 +20,11 @@ export async function renderData(root, params, isCurrent) {
     <div class="card" style="margin-top:14px">
       <h2 style="margin-top:0">Gespeichert in diesem Browser</h2>
       <table class="data" style="max-width:520px"><tbody id="d-counts"></tbody></table>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2 style="margin-top:0">Anzeige</h2>
+      <label class="check"><input type="checkbox" id="d-lev"> Hebelprodukte zeigen (Optionsscheine, Knock-outs, Call/Put-Rechner)</label>
+      <p class="muted" style="font-size:13px;margin:6px 0 0">Aus: Sie stehen weder im Menü noch im Aktienprofil. Die Seiten bleiben über ihre Adresse erreichbar.</p>
     </div>
     <div class="card" style="margin-top:12px">
       <h2 style="margin-top:0">Sichern und übertragen</h2>
@@ -66,6 +72,9 @@ export async function renderData(root, params, isCurrent) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast("Sicherung heruntergeladen.", { kind: "good" });
   });
+
+  $("#d-lev").checked = showLeverage();
+  $("#d-lev").addEventListener("change", (e) => setShowLeverage(e.target.checked));
 
   $("#d-file").addEventListener("change", async (e) => {
     const files = [...e.target.files];

@@ -173,6 +173,7 @@ export async function renderScoreCheck(root, params, isCurrent) {
     return mode === "rueck" ? renderRueckblick(body, current) : renderSnapshots(body, params, current);
   };
   root.addEventListener("click", (e) => {
+    if (!isCurrent()) return; // die Seite ist verlassen, der Empfänger hängt noch am Rahmen
     const b = e.target.closest("[data-mode], [data-mode-go]");
     if (!b) return;
     mode = b.dataset.mode || b.dataset.modeGo;

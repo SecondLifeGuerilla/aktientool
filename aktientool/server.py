@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from flask import Flask, Response, jsonify, request, send_from_directory
 
 from . import alerts, config, deep, derivate, eur, outlook, remote, rueckblick, service, snapshots, trusts, userdata, world
-from .analysis import metrics
+from .analysis import kandidat, metrics
 from .cache import cached
 from .sources import fx, news, onvista, tradegate, wiki, yahoo, yahoo_screener
 
@@ -147,7 +147,14 @@ def api_search():
 def api_profile(symbol: str):
     # Anzeige in Euro (siehe eur.py); intern rechnet alles weiter in der Kurswährung
     sym = _symbol(symbol)
-    prof = eur.profile(service.build_profile(sym, refresh=request.args.get("refresh") == "1"))
+    raw = service.build_profile(sym, refresh=request.args.get("refresh") == "1")
+    try:  # vor der Umrechnung in Euro: dieselben Zahlen wie in der Kandidatenliste
+        urteil = service.judgement(raw, world.stock(sym))
+    except Exception:  # das Urteil ist eine Zugabe, das Profil soll daran nie scheitern
+        log.exception("Urteil für %s nicht berechenbar", sym)
+        urteil = None
+    prof = eur.profile(raw)
+    prof["kandidat"] = urteil
     # Zweitnotierung (ADR …): auf die Heimatnotierung in der Weltauswahl verweisen, dort gibt es die Scores
     home = world.home_listing(sym, prof.get("name"))
     prof["home_listing"] = home
@@ -212,6 +219,19 @@ def api_wiki():
         return jsonify(cached(f"wiki_{lang}_{title}", config.TTL_WIKI, lambda: wiki.summary(title, lang)))
     except wiki.NotFound:
         raise ApiError("Zu diesem Begriff gibt es keinen Wikipedia-Artikel.", 404)
+
+
+@app.get("/api/kandidaten")
+def api_candidates():
+    """Aktien, die alle Pflichtkriterien erfüllen, mit Gründen dafür und dagegen; dazu Warteliste und Vorauswahl
+    bei kurzer Historie. ?strategie=earnings_growth|dividend_growth|dividend_income"""
+    strategy = request.args.get("strategie", kandidat.DEFAULT_STRATEGY)
+    if strategy not in kandidat.STRATEGIES:
+        raise ApiError("Unbekannte Strategie.")
+    result = world.candidates(strategy)
+    if result is None:
+        raise ApiError("Die Weltauswahl wird noch geladen.", 404)
+    return jsonify(result)
 
 
 @app.get("/api/world/stock/<symbol>")

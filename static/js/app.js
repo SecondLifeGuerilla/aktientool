@@ -8,6 +8,8 @@ import { renderCompare } from "./compare.js";
 import { renderData } from "./daten.js";
 import { renderDepot } from "./depot.js";
 import { initTooltips } from "./glossary.js";
+import { renderCandidates } from "./kandidaten.js";
+import "./leverage.js"; // setzt data-hebel: Hebelprodukte im Menü zeigen oder nicht
 import { renderHebel } from "./hebel.js";
 import { renderHome } from "./home.js";
 import { setPageKeys, showShortcuts } from "./keys.js";
@@ -50,6 +52,7 @@ async function route() {
   // Seiten prüfen nach jedem await, ob sie noch aktuell sind (Nutzer kann inzwischen weiternavigiert sein)
   const isCurrent = () => token === routeToken;
   if (parts[0] === "aktie" && parts[1]) return renderProfile(app, parts[1], isCurrent);
+  if (parts[0] === "kandidaten") return renderCandidates(app, params, isCurrent);
   if (parts[0] === "welt") return renderWorld(app, params, isCurrent);
   if (parts[0] === "lexikon") return renderLexicon(app, params, isCurrent);
   if (parts[0] === "screener") return renderScreener(app, params.get("list") || "Watchlist", isCurrent, params.get("symbols"));

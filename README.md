@@ -5,7 +5,8 @@ auf Vercel oder auf dem eigenen Rechner – und nutzt ausschließlich kostenlose
 
 **Eigene Eingaben bleiben im Browser.** Watchlist, Gruppen, Depot, Notizen, Alarme, Korrekturen zur Handelbarkeit und
 eigene Holdings speichert jeder Browser für sich (localStorage), ohne Konto; der Server merkt sich nichts über Nutzer.
-Unter „Mehr → Meine Daten“ lassen sie sich als JSON-Datei sichern, auf ein anderes Gerät übertragen und löschen. Dort lassen
+Unter „Mehr → Meine Daten“ lässt sich auch einstellen, ob Hebelprodukte (Optionsscheine, Knock-outs, Call/Put-Rechner) im Menü und im
+Profil erscheinen; voreingestellt sind sie ausgeblendet. Die Eingaben lassen sich dort als JSON-Datei sichern, auf ein anderes Gerät übertragen und löschen. Dort lassen
 sich auch die Dateien aus dem Ordner `data/` der früheren lokalen Fassung (depot.json, watchlist.json …) importieren.
 
 ## Online auf Vercel
@@ -33,6 +34,11 @@ Einrichten:
    Solche Kennungen lehnt die SEC mit 403 ab, und alle US-Aktien hätten dann nur 3 bis 4 Jahre Bilanzdaten von Yahoo.
    Der Workflow meldet das als Warnung („SEC EDGAR nicht erreichbar“).
 
+Zum Schluss prüft `scripts/datenpruefung.py` die neuen Daten: Fällt die Abdeckung einer Kennzahl plötzlich um mehr als 12 % oder fehlen
+bei vielen frisch analysierten Aktien die Jahresabschlüsse, wird der Lauf rot und GitHub schickt eine Mail. Anlass war der Dezember 2026:
+Yahoo lieferte Gewinn je Aktie und Aktienzahl leer, der Lauf blieb grün. Seitdem berechnet `sources/yahoo.py` beides notfalls aus
+Jahresüberschuss und Bilanz, und Aktien ohne Jahresabschlüsse bekommen „Daten fehlen“ statt schlechter Scores.
+
 Hinweise: GitHub pausiert geplante Workflows in Repos ohne Aktivität nach 60 Tagen (dann in Actions wieder aktivieren).
 Alarme prüft der Browser alle 30 Minuten, solange das Tool in einem Tab offen ist (auf Wunsch mit Mitteilung des Browsers);
 E-Mail und macOS-Mitteilungen gibt es nicht mehr. Yahoo kann Anfragen aus Rechenzentren zeitweise drosseln.
@@ -52,7 +58,24 @@ solange das Tool laufen soll. Die Oberfläche ist für den Laptop-Browser gebaut
 
 ## Was das Tool kann
 
-**Startseite (Übersicht)**: Depotwert mit Veränderung heute und seit Kauf und den größten Bewegungen des Tages, ausgelöste
+**Kandidaten** (`#/kandidaten`, `aktientool/analysis/kandidat.py`): die kurze Liste. Statt Punkte zu zählen, gibt es
+Pflichtkriterien, die alle zugleich gelten müssen; die erste Stufe, die scheitert, bestimmt das Urteil.
+
+| Stufe | Kriterien | Urteil, wenn sie scheitert |
+| --- | --- | --- |
+| Daten | mindestens 5 Jahre Bilanzdaten | „Nur begrenzt beurteilbar“ bzw. „Daten fehlen“ |
+| Qualität | Gewinnstabilität ab 0,75, Kapitalrendite ab 8 % (nicht bei Banken); bei Dividendenstrategien dazu Rendite ab 3 % oder Wachstum ab 6 %, Ausschüttung bis 75 %, 10 Jahre ohne Kürzung | „Derzeit kein Kandidat“ |
+| Preis | höchstens 10 % über dem fairen Wert, vorsichtig gerechnete Rendite ab 8 %, keine Value-Falle | „Preis passt (noch) nicht“ bzw. „Günstig, aber mit Warnzeichen“ |
+| Rückenwind | Gewinnschätzungen fallen nicht (90 Tage), Kurs über der 200-Tage-Linie | „Fast ein Kandidat“ |
+
+Beim Dividendenertrag genügen eine Gewinnstabilität von 0,5 und 6 % Rendite. Jede Aktie zeigt die wichtigsten Gründe dafür und
+dagegen in Worten; ohne Gegenargument steht dort das Kriterium, das sie am knappsten erfüllt. Weitere Listen: „Abwarten“ (Qualität
+stimmt, Preis oder Rückenwind fehlt) und „Kurze Historie“ (Vorauswahl ohne fairen Wert, vor allem deutsche und asiatische Aktien).
+„Sektoren mischen“ stellt höchstens drei Aktien je Sektor nach vorn. Sind Käufe im Depot erfasst, steht an jeder Aktie, was ein Kauf
+in üblicher Größe mit dem Sektoranteil macht (`static/js/depotmix.js`). Dasselbe Urteil steht im Profil unter „Auf einen Blick“ und in
+der Kauf-Checkliste.
+
+**Startseite (Übersicht)**: die ersten fünf Kandidaten aus verschiedenen Sektoren, Depotwert mit Veränderung heute und seit Kauf und den größten Bewegungen des Tages, ausgelöste
 Alarme, die nächsten Zahlen- und Dividendentermine (60 Tage) von Watchlist und Depot und die Watchlist mit Kurs,
 Tagesänderung, Gesamt-Score, Gewinnstabilität, Abstand zum fairen Wert, erwarteter Rendite und Dividendenrendite (sortiert
 nach Abschlag zum fairen Wert). Die Startseite lädt nur zwei Sammelabfragen (Kurse samt Terminen von Yahoo und die Zeilen der
@@ -60,7 +83,7 @@ Weltauswahl), keine einzelnen Profile, und ist deshalb sofort da; Ex-Tage stehen
 überall den nächsten Schritt (z. B. Vorlagen der Weltauswahl bei leerer Watchlist).
 
 **Ansicht Basis / Profi** (Umschalter oben rechts): „Basis“ zeigt überall nur das Wichtigste, „Profi“ alles. In der Basis-Ansicht
-bleiben im Menü Weltauswahl, Trusts & Holdings, Watchlist, Depot, Alarme, Tutorial, Call/Put-Rechner und Lexikon. Die Weltauswahl hat dann zwei Ansichten (Überblick:
+bleiben im Menü Kandidaten, Weltauswahl, Watchlist, Depot, Alarme, Trusts & Holdings, Tutorial und Lexikon. Die Weltauswahl hat dann zwei Ansichten (Überblick:
 Gesamt-Score, KGV, Dividendenrendite, Gewinnstabilität, Gewinnwachstum, Kurs vs. fairer Wert, erwartete Rendite; Dividende),
 rund ein Dutzend Kennzahlen für Filter und Sortierung und vier Vorlagen. Das Profil zeigt „Auf einen Blick“, Zukunft, Qualität, Kurs, Scorecard
 (nur die Scores), fairen Wert (längster Zeitraum, ohne Reverse-DCF), Dividende (vier Kacheln) und Notizen; Signale, Bewertung im
@@ -87,7 +110,7 @@ Tutorial-Seite (`#/tutorial?teil=touren`). Erledigte Touren bleiben im Browser u
 
 | Funktion | Inhalt |
 | --- | --- |
-| Tastenkürzel | `/` oder ⌘ K springt in die Suche, `?` zeigt alle Kürzel (auch „Mehr“ → Tastenkürzel), `g` und ein Buchstabe wechselt die Seite (`g w` Weltauswahl, `g l` Watchlist, `g d` Depot, `g h` Übersicht …). Im Profil: ← → blättern, `b` zurück zur Liste, `m` Watchlist an/aus, `n` Notizen. In der Weltauswahl: `f` Filter ein/aus, `s` Suchfeld. Kürzel greifen nicht, solange man in ein Feld tippt (`static/js/keys.js`) |
+| Tastenkürzel | `/` oder ⌘ K springt in die Suche, `?` zeigt alle Kürzel (auch „Mehr“ → Tastenkürzel), `g` und ein Buchstabe wechselt die Seite (`g k` Kandidaten, `g w` Weltauswahl, `g l` Watchlist, `g d` Depot, `g h` Übersicht …). Im Profil: ← → blättern, `b` zurück zur Liste, `m` Watchlist an/aus, `n` Notizen. In der Weltauswahl: `f` Filter ein/aus, `s` Suchfeld. Kürzel greifen nicht, solange man in ein Feld tippt (`static/js/keys.js`) |
 | Zuletzt angesehen | Die Suche zeigt bei leerem Feld die zuletzt geöffneten Profile, die Startseite eine Zeile mit ihnen (localStorage, `recent.js`) |
 | Blättern im Profil | Wer ein Profil aus einer Liste öffnet (Weltauswahl, Screener, Watchlist, Depot, Startseite, Vergleich), sieht über dem Profil „‹ vorige · 3 von 57 · nächste ›“ und „← Liste“. Blättern ersetzt den Verlaufseintrag, „Zurück“ führt also direkt zur Liste; dort springt das Tool an die Zeile der zuletzt angesehenen Aktie (`browse.js`) |
 | Zurück an dieselbe Stelle | Zurück, Vor und Neuladen stellen die Scroll-Position jeder Seite wieder her, auch wenn ihre Daten erst nachladen; „Weitere 100 anzeigen“ der Weltauswahl steht dafür in der Adresse (`n=300`). Jeder Verlaufseintrag hat dazu eine Kennung in `history.state` (`nav.js`, sessionStorage) |

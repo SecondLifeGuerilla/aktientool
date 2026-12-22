@@ -5,7 +5,7 @@ import { escapeHtml as esc } from "./format.js";
 import { tourRunning } from "./mode.js";
 
 export const GO_KEYS = [
-  ["h", "#/", "Übersicht"], ["w", "#/welt", "Weltauswahl"], ["l", "#/watchlist", "Watchlist"], ["d", "#/depot", "Depot"],
+  ["h", "#/", "Übersicht"], ["k", "#/kandidaten", "Kandidaten"], ["w", "#/welt", "Weltauswahl"], ["l", "#/watchlist", "Watchlist"], ["d", "#/depot", "Depot"],
   ["a", "#/alarme", "Alarme"], ["t", "#/trusts", "Trusts & Holdings"], ["s", "#/screener", "Screener"], ["v", "#/vergleich", "Vergleich"],
   ["o", "#/hebel", "Optionsscheine & Knock-outs"], ["r", "#/callput", "Call/Put-Rechner"], ["x", "#/lexikon", "Lexikon"],
 ];

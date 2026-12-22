@@ -560,6 +560,7 @@ export async function renderTrusts(root, params, isCurrent) {
   trackBrowse($("#h-body"), "Holdings", () => holdingList);
   trackBrowse($("#f-body"), () => `Trusts & Fonds (${F.int(fundList.length)})`, () => fundList);
   root.addEventListener("click", async (e) => {
+    if (!isCurrent()) return; // die Seite ist verlassen, der Empfänger hängt noch am Rahmen
     const star = e.target.closest("[data-watch]");
     if (star) {
       star.disabled = true;

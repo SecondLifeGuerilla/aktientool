@@ -46,6 +46,7 @@ export function renderLexicon(root, params, isCurrent) {
     document.getElementById(`lex-${a.dataset.jump}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   root.addEventListener("click", async (e) => {
+    if (!isCurrent()) return; // die Seite ist verlassen, der Empfänger hängt noch am Rahmen
     const b = e.target.closest("[data-wiki]");
     if (!b) return;
     const box = b.closest(".lex-entry").querySelector(".lex-wiki");

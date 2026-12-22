@@ -1187,3 +1187,70 @@ dialog.grp-dialog.grp-manage { width: min(1040px, calc(100vw - 40px)); }
 .strategy-pick select { font-size: 13px; }
 .coverage-note { font-size: 13px; margin: 8px 2px 0; }
 .trap-notice { margin-top: 14px; max-width: 900px; border-left: 3px solid var(--status-serious); }
+
+/* Hebelprodukte in Menü und Profil nur auf Wunsch (leverage.js) */
+html:not([data-hebel="1"]) .lev { display: none !important; }
+
+/* Kandidaten: Trichter, Depotzeile, Liste mit Gründen dafür und dagegen (kandidaten.js, Startseite) */
+.cand-bar { margin-top: 14px; }
+.cand-funnel { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 0; margin: 6px 0 0; padding: 0; font-size: 14px; color: var(--text-secondary); }
+.cand-funnel li { display: flex; align-items: baseline; gap: 6px; }
+.cand-funnel li + li::before { content: "→"; margin: 0 10px; color: var(--text-muted); }
+.cand-funnel b { color: var(--text-primary); }
+.cand-funnel .last b { color: var(--good-ink); font-size: 17px; }
+.cand-depot { font-size: 14px; margin: 10px 0 0; }
+.cand-depot .heavy { font-weight: 600; color: var(--text-primary); }
+.cand-tabs { margin-top: 16px; }
+.cand-tabs .muted { margin-left: 4px; font-weight: 500; }
+.cand-hint { font-size: 13px; margin: 8px 0 0; max-width: 900px; }
+.cand-foot { font-size: 13px; margin: 14px 0 0; max-width: 900px; }
+.cand-list { list-style: none; margin: 12px 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); }
+.cand { display: grid; grid-template-columns: minmax(230px, 1.15fr) minmax(200px, 1fr) minmax(200px, 1fr); gap: 6px 24px; padding: 14px 16px; }
+.cand + .cand { border-top: 1px solid var(--grid); }
+.cand-name { font-weight: 600; }
+.cand-name .sym { color: var(--text-muted); font-weight: 500; font-size: 13px; }
+.cand-name .star { vertical-align: -1px; }
+.cand-meta { font-size: 13px; }
+.cand-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--text-secondary); }
+.cand-facts b { color: var(--text-primary); }
+.cand-facts b.good { color: var(--good-ink); }
+.cand-main .tag { display: inline-block; margin: 6px 4px 0 0; }
+.tag.mix-heavy { background: color-mix(in srgb, var(--status-warning) 22%, transparent); color: var(--text-primary); }
+.tag.mix-new { background: color-mix(in srgb, var(--status-good) 14%, transparent); color: var(--good-ink); }
+.cand-why { font-size: 14px; }
+.cand-why-label { font-size: 12px; color: var(--text-muted); }
+.cand-why p { margin: 0; }
+.cand-why ul, .verdict-why ul { list-style: none; margin: 0; padding: 0; }
+.cand-why li, .verdict-why li { display: grid; grid-template-columns: 16px minmax(0, 1fr); }
+.cand-why li > :first-child, .verdict-why li > :first-child { font-weight: 700; }
+.cand-why.pro li > :first-child, .verdict-why .pro li > :first-child { color: var(--good-ink); }
+.cand-why.contra li > :first-child, .verdict-why .contra li > :first-child { color: var(--bad-ink); }
+#h-cand .cand-list { border: 0; background: none; border-radius: 0; margin-top: 6px; }
+#h-cand .cand { padding: 10px 0; }
+
+/* Urteil im Profil, oben in „Auf einen Blick“ */
+.verdict { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin: 6px 0 14px; background: var(--surface-2); }
+.verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.verdict-head .badge { font-size: 16px; font-weight: 600; }
+.verdict-head .muted { font-size: 13px; }
+.verdict > p { margin: 8px 0 0; max-width: 900px; }
+.verdict-why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-top: 10px; font-size: 14px; max-width: 900px; }
+.verdict-why p { margin: 0; }
+.verdict-more { margin-top: 10px; font-size: 14px; }
+.verdict-more summary { cursor: pointer; color: var(--accent-ink); }
+.verdict-more table { max-width: 720px; margin-top: 6px; }
+
+@media (max-width: 860px) {
+  .cand { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cand-main { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .cand { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 12px; }
+  .cand-why-label { display: none; }
+  .cand-name .star { font-size: 22px; padding: 4px 8px; float: right; margin: -6px -6px 0 0; }
+  .cand-funnel { flex-direction: column; gap: 2px; margin-top: 10px; }
+  .cand-funnel li + li::before { content: none; }
+  .cand-funnel b { min-width: 48px; text-align: right; }
+  .verdict-why { grid-template-columns: minmax(0, 1fr); }
+  .cand-bar .segmented { width: 100%; }
+}

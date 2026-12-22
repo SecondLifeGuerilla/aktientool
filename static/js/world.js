@@ -415,7 +415,8 @@ export async function renderWorld(root, params, isCurrent) {
         </div>
         <div class="rules-head">
           <span class="field-label">Vorlagen</span>
-          <span class="preset-row small">${PRESETS.map(([name], i) => (basic && !BASIC_PRESETS.has(name) ? ""
+          <span class="preset-row small"><a class="btn small" href="#/kandidaten" title="Aktien, die alle Pflichtkriterien erfüllen, mit Gründen dafür und dagegen">Kandidaten →</a>
+            ${PRESETS.map(([name], i) => (basic && !BASIC_PRESETS.has(name) ? ""
             : `<button type="button" class="btn small" data-preset="${i}">${esc(name)}</button>`)).join("")}
             <button class="btn small add-rule" id="w-add" type="button">+ Kennzahl-Filter</button></span>
           <label class="check strategy-pick" for="w-strategy" title="Die Kauf-Checkliste prüft je nach Strategie andere Punkte (Tutorial, Lektion 1)">
@@ -604,6 +605,8 @@ export async function renderWorld(root, params, isCurrent) {
       if (va == null && vb == null) return 0;
       if (va == null) return 1;
       if (vb == null) return -1;
+      // viele Aktien haben gleich viele Punkte: dann entscheidet die vorsichtig gerechnete Rendite
+      if (va === vb && k === "c_ok") return (b.d_exp_lo ?? -1) - (a.d_exp_lo ?? -1);
       return (va - vb) * d;
     });
   }

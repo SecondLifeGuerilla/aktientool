@@ -3,10 +3,13 @@ import { api, getWatchlist } from "./api.js";
 import { backToList, browseBar, browseStep, wireBrowseBar } from "./browse.js";
 import { trLine } from "./broker.js";
 import * as C from "./charts.js";
+import { STRATEGY_LABELS, strategyKey } from "./checklist.js";
 import { derivOverview } from "./derivlist.js";
 import * as F from "./format.js";
 import { term } from "./glossary.js";
+import { weakText } from "./kandidaten.js";
 import { setPageKeys } from "./keys.js";
+import { showLeverage } from "./leverage.js";
 import { isBasic } from "./mode.js";
 import { loadOutlook, outlookSection } from "./outlook.js";
 import { remember } from "./recent.js";
@@ -24,7 +27,7 @@ const SECTIONS = [
 const TOP_SECTIONS = new Set(["verdict", "news"]);
 // Abschnitte, die es nur in der Profi-Ansicht gibt; die Basis-Ansicht zeigt auch in den übrigen nur das Wichtigste
 const ADVANCED_SECTIONS = new Set(["business", "signals", "valuation", "annual"]);
-const sections = () => SECTIONS.filter(([id]) => !(isBasic() && ADVANCED_SECTIONS.has(id)));
+const sections = () => SECTIONS.filter(([id]) => !(isBasic() && ADVANCED_SECTIONS.has(id)) && (id !== "derivatives" || showLeverage()));
 const DAY = 86400000;
 const YEAR = 365.25 * DAY;
 const esc = F.escapeHtml;
@@ -205,7 +208,7 @@ function head(p) {
         <a class="btn" href="#/depot?neu=${encodeURIComponent(p.symbol)}" title="Position im Depot erfassen">＋ Depot</a>
         <a class="btn" href="#/alarme?neu=${encodeURIComponent(p.symbol)}" title="Kurs- oder Bewertungsalarm anlegen">🔔 Alarm</a>
         ${basic ? "" : `<a class="btn" href="#/vergleich?s=${encodeURIComponent(p.symbol)}" title="Mit anderen Aktien vergleichen">⇄ Vergleichen</a>`}
-        <a class="btn" href="#/callput?s=${encodeURIComponent(p.symbol)}" title="Optionsschein oder Knock-out auf diese Aktie durchrechnen">Call/Put</a>
+        <a class="btn lev" href="#/callput?s=${encodeURIComponent(p.symbol)}" title="Optionsschein oder Knock-out auf diese Aktie durchrechnen">Call/Put</a>
         <button class="btn" id="refresh-btn" type="button" title="Daten neu von Yahoo laden">↻ Aktualisieren</button>
       </div>
     </div>
@@ -244,6 +247,28 @@ const RELIABILITY_STATUS = {
   "rückläufig": "critical", "kaum beurteilbar": "neutral", "von Verlusten geprägt": "serious",
 };
 
+// Das eine Urteil (analysis/kandidat.py), dasselbe wie in der Kandidatenliste und der Checkliste
+function verdictBox(p) {
+  const k = p.kandidat?.[strategyKey()];
+  if (!k) return "";
+  const list = (items, sign, cls) => `<ul class="${cls}">${items.map((t) => `<li><span aria-hidden="true">${sign}</span><span>${esc(t)}</span></li>`).join("")}</ul>`;
+  const mark = (c) => (c.skip ? ["na", "–"] : c.ok === true ? ["ok", "✓"] : c.ok === false ? ["no", "✗"] : ["na", "–"]);
+  const passed = k.criteria.filter((c) => c.ok === true || c.skip).length;
+  return `<div class="verdict ${k.status}">
+    <div class="verdict-head"><span class="badge ${k.status}">${esc(k.label)}</span>
+      <span class="muted">Strategie ${esc(STRATEGY_LABELS[strategyKey()])}</span></div>
+    <p>${esc(k.text)}</p>
+    ${k.pro.length || k.contra.length ? `<div class="verdict-why">
+      <div><b>Dafür</b>${k.pro.length ? list(k.pro, "+", "pro") : '<p class="muted">keine besonderen Stärken</p>'}</div>
+      <div><b>Dagegen</b>${k.contra.length ? list(k.contra, "−", "contra") : `<p class="muted">${weakText(k)}</p>`}</div></div>` : ""}
+    <details class="verdict-more"><summary>Pflichtkriterien: ${passed} von ${k.criteria.length} erfüllt</summary>
+      <table class="data tc"><tbody>${k.criteria.map((c) => {
+        const [cls, sym] = mark(c);
+        return `<tr><td class="tc-mark ${cls}"><span aria-hidden="true">${sym}</span></td><td class="tc-label">${esc(c.label)}</td><td>${esc(c.value)}</td></tr>`;
+      }).join("")}</tbody></table></details>
+  </div>`;
+}
+
 function glance(p) {
   const s = p.summary;
   const q = p.quality;
@@ -278,6 +303,7 @@ function glance(p) {
       <h2 style="font-size:18px">Auf einen Blick</h2>
       <a href="#/tutorial?pruefen=${encodeURIComponent(p.symbol)}">Kauf-Checkliste für diese Aktie →</a>
     </div>
+    ${verdictBox(p)}
     <p class="glance-text">${esc(s.text)}</p>
     <div class="grid tiles">${tiles}</div>
   </section>`;

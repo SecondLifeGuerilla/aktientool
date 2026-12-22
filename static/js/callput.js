@@ -714,6 +714,7 @@ export async function renderCallPut(root, params, isCurrent) {
     paintSegments(); defaults(); calc();
   });
   root.addEventListener("input", (e) => {
+    if (!isCurrent()) return; // die Seite ist verlassen, der Empfänger hängt noch am Rahmen
     const id = e.target.id;
     // Felder der Produktliste (Basispreis von/bis) und die Produktsuche gehören nicht zum Rechner
     if (!id || id === "cp-sym" || id === "cp-isin" || !id.startsWith("cp-")) return;

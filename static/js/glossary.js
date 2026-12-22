@@ -316,10 +316,15 @@ export const TERMS = {
     short: "0–100: Rang bei Gewinnstabilität über viele Jahre und durchschnittlicher Kapitalrendite (ROIC, bis 4 Jahre) im eigenen Sektor.",
     long: "Ölkonzerne, Chiphersteller oder Reedereien haben auf dem Hoch ihres Zyklus zugleich hohe Margen, ein niedriges KGV, starkes Wachstum und einen steigenden Kurs. Die Beständigkeit fragt, ob das über Jahre so war. Gewinnstabilität aus weniger als fünf Jahren Bilanzdaten zählt höchstens neutral; fehlt die Tiefenanalyse noch, bleibt der Score leer und der Gesamt-Score nutzt die übrigen vier.",
   },
+  kandidat: {
+    group: "Scores", term: "Kandidat und Pflichtkriterien",
+    short: "Ein Kandidat erfüllt alle Pflichtkriterien zugleich: genug Bilanzdaten, gute Qualität, ein passender Preis und Rückenwind. Eine Schwäche lässt sich nicht durch eine Stärke an anderer Stelle ausgleichen.",
+    long: "Geprüft wird der Reihe nach. Daten: mindestens 5 Jahre Bilanzdaten. Qualität: Gewinnstabilität ab 0,75 und Kapitalrendite ab 8 % (bei Banken und Versicherungen ohne Kapitalrendite); für Dividendenstrategien zusätzlich Höhe oder Wachstum der Dividende, Ausschüttungsquote bis 75 % und 10 Jahre ohne Kürzung. Preis: höchstens 10 % über dem fairen Wert, vorsichtig gerechnete Rendite ab 8 % pro Jahr, keine Warnung vor einer Value-Falle. Rückenwind: Die Gewinnschätzungen fallen nicht, und der Kurs liegt über der 200-Tage-Linie. Beim Dividendenertrag genügen eine Gewinnstabilität von 0,5 und 6 % Rendite, weil solche Firmen langsamer wachsen. Die erste Stufe, die scheitert, bestimmt das Urteil. Es steht im Profil, in der Checkliste und in der Kandidatenliste gleich. Alles beruht auf Zahlen der Vergangenheit und Schätzungen; Geschäftsrisiken prüft das Tool nicht.",
+  },
   kauf_checkliste: {
     group: "Scores", term: "Kauf-Checkliste",
     short: "Die Prüfungen aus dem Tutorial in einer Zahl: so viele Punkte zu Datenbasis, Qualität, Preis, Rückenwind und Ihrer Strategie erfüllt die Aktie.",
-    long: "Geprüft werden unter anderem: mindestens 5 Jahre Bilanzdaten, Gewinnstabilität ab 0,75, Gewinnwachstum ab 6 % pro Jahr, Kapitalrendite ab 8 %, Kurs höchstens 10 % über dem fairen Wert, erwartete Rendite ab 8 %, keine Warnung vor einer Value-Falle, Scorecard Ihrer Strategie ab 7. „9/11“ heißt: 9 von 11 prüfbaren Punkten erfüllt. Punkte ohne Daten zählen nicht mit; die nicht erfüllten zeigt der Tooltip in der Tabelle, die ganze Liste das Profil unter „Kauf-Checkliste für diese Aktie“. Die Strategie wählen Sie in der Weltauswahl neben den Vorlagen oder im Tutorial.",
+    long: "Geprüft werden unter anderem: mindestens 5 Jahre Bilanzdaten, Gewinnstabilität ab 0,75, Gewinnwachstum ab 6 % pro Jahr, Kapitalrendite ab 8 %, Kurs höchstens 10 % über dem fairen Wert, vorsichtig gerechnete Rendite ab 8 %, keine Warnung vor einer Value-Falle, Scorecard Ihrer Strategie ab 7. „9/11“ heißt: 9 von 11 prüfbaren Punkten erfüllt. Punkte ohne Daten zählen nicht mit; die nicht erfüllten zeigt der Tooltip in der Tabelle, die ganze Liste das Profil unter „Kauf-Checkliste für diese Aktie“. Die Strategie wählen Sie in der Weltauswahl neben den Vorlagen oder im Tutorial.",
   },
   rendite_vorsichtig: {
     group: "Bewertung", term: "Erwartete Rendite, vorsichtig gerechnet",

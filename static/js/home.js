@@ -1,9 +1,12 @@
 // Startseite: Übersicht über Depot, Alarme, nächste Termine und Watchlist; darunter die Schnelleinstiege
 import { api, getWatchlist } from "./api.js";
 import { trackBrowse } from "./browse.js";
-import { NOT_TR_TAG } from "./broker.js";
+import { NOT_TR_TAG, trOnly } from "./broker.js";
+import { STRATEGY_LABELS, strategyKey } from "./checklist.js";
+import { depotMix } from "./depotmix.js";
 import * as F from "./format.js";
 import { term } from "./glossary.js";
+import { candidateRow, mixSectors, readMix } from "./kandidaten.js";
 import { isBasic } from "./mode.js";
 import { clearRecent, recent } from "./recent.js";
 import { savedFilters, savedHref } from "./savedfilters.js";
@@ -18,13 +21,13 @@ const QUOTES_MAX = 100; // Grenze von /api/quotes
 const WORLD_LINKS = [
   ["Europa", "#/welt?kontinent=Europa", true], ["Nordamerika", "#/welt?kontinent=Nordamerika", true], ["Asien", "#/welt?kontinent=Asien"],
   ["Deutschland", "#/welt?land=DE", true], ["DACH", "#/welt?land=DE|AT|CH"],
-  ["Kauf-Checkliste", presetHref("Kauf-Checkliste"), true],
   ["Stabil & unterbewertet", presetHref("Stabil & unterbewertet"), true], ["Hohe erwartete Rendite", presetHref("Hohe erwartete Rendite"), true],
   ["Dividenden-Aristokraten", presetHref("Dividenden-Aristokraten"), true], ["Dividendenperlen", presetHref("Dividendenperlen")],
 ];
 const TOOL_LINKS = [["Termine", "#/termine"], ["Vergleich", "#/vergleich"], ["Score-Check", "#/score-check"]];
 // Vorschläge, wenn die Watchlist leer ist
-const STARTER_PRESETS = ["Kauf-Checkliste", "Stabil & unterbewertet", "Hohe erwartete Rendite", "Dividenden-Aristokraten"];
+const STARTER_PRESETS = ["Stabil & unterbewertet", "Hohe erwartete Rendite", "Dividenden-Aristokraten"];
+const TOP_CANDIDATES = 5;
 
 const loadingLine = (text) => `<p class="muted dash-loading"><span class="spinner inline"></span>${esc(text)}</p>`;
 
@@ -46,7 +49,7 @@ export async function renderHome(root, isCurrent) {
     <section class="home-head">
       <div>
         <h1>Übersicht</h1>
-        <p class="secondary">Depot, Alarme, Termine und Watchlist auf einen Blick. Neue Kandidaten finden Sie in der Weltauswahl.</p>
+        <p class="secondary">Neue Kandidaten, Depot, Alarme, Termine und Watchlist auf einen Blick.</p>
       </div>
       <div class="search">
         <input id="hero-search" type="search" placeholder="Aktie suchen: Name, Ticker oder ISIN, z. B. Allianz, AAPL, SAP.DE" autocomplete="off" aria-label="Aktie suchen">
@@ -54,13 +57,10 @@ export async function renderHome(root, isCurrent) {
       </div>
     </section>
     ${recentRow()}
-    ${tut.done < tut.total ? `<section class="card tut-teaser" style="margin-top:16px">
-      <div><h2>${tut.done ? "Tutorial fortsetzen" : "Neu hier? Das Tutorial"}</h2>
-        <p class="secondary" style="margin:6px 0 0">In fünf Lektionen führt Sie das Tool durch die eigenen Seiten und zeigt, wie Sie Schritt für Schritt
-          Aktien finden, die sich als Investition lohnen könnten.${tut.done ? ` ${tut.done} von ${tut.total} Lektionen geschafft.` : ""}</p></div>
-      <div class="preset-row" style="margin-top:0"><a class="btn primary" href="#/tutorial">${tut.done ? "Weitermachen" : "Tutorial starten"}</a>
-        ${tut.done ? '<a class="btn" href="#/tutorial?neu=1">Von vorn beginnen</a>' : ""}</div>
-    </section>` : ""}
+    <section class="card" id="h-cand" style="margin-top:16px">
+      <div class="chart-title"><h2>Kandidaten</h2><a href="#/kandidaten">Alle ansehen →</a></div>
+      <div id="h-cand-body">${loadingLine("Lade Kandidaten …")}</div>
+    </section>
     <div class="grid three dash" style="margin-top:16px">
       <section class="card" id="h-depot"><div class="chart-title"><h2>Depot</h2><a href="#/depot">Öffnen →</a></div>${loadingLine("Lade Kurse …")}</section>
       <section class="card" id="h-alerts"><div class="chart-title"><h2>Alarme</h2><a href="#/alarme">Alle Alarme →</a></div>${loadingLine("Lade …")}</section>
@@ -87,13 +87,21 @@ export async function renderHome(root, isCurrent) {
         <div id="preset-row" class="preset-row"></div>
         <div class="preset-row">${TOOL_LINKS.map(([l, h]) => `<a class="btn" href="${h}">${l}</a>`).join("")}</div>
       </section>`}
-    </div>`;
-  // erst fokussieren, dann die Suche anhängen: so klappt die Liste „Zuletzt angesehen“ nicht ungefragt auf
-  root.querySelector("#hero-search").focus();
+    </div>
+    ${tut.done < tut.total ? `<section class="card tut-teaser" style="margin-top:16px">
+      <div><h2>${tut.done ? "Tutorial fortsetzen" : "Neu hier? Das Tutorial"}</h2>
+        <p class="secondary" style="margin:6px 0 0">In fünf Lektionen führt Sie das Tool durch die eigenen Seiten und zeigt, wie Sie Schritt für Schritt
+          Aktien finden, die sich als Investition lohnen könnten.${tut.done ? ` ${tut.done} von ${tut.total} Lektionen geschafft.` : ""}</p></div>
+      <div class="preset-row" style="margin-top:0"><a class="btn primary" href="#/tutorial">${tut.done ? "Weitermachen" : "Tutorial starten"}</a>
+        ${tut.done ? '<a class="btn" href="#/tutorial?neu=1">Von vorn beginnen</a>' : ""}</div>
+    </section>` : ""}`;
+  // nicht von selbst fokussieren: Beim Zurückwechseln ins Fenster klappte sonst „Zuletzt angesehen“ über die Seite
+  // (die Taste / springt in die Suche)
   attachSearch(root.querySelector("#hero-search"), root.querySelector("#hero-results"));
   const $ = (s) => root.querySelector(s);
   $("#h-recent-clear")?.addEventListener("click", () => { clearRecent(); $("#h-recent").remove(); });
 
+  paintCandidates($("#h-cand-body"), isCurrent);
   if (!basic) {
     api.presets().then((presets) => {
       if (!isCurrent()) return;
@@ -124,6 +132,29 @@ export async function renderHome(root, isCurrent) {
   paintDepot($("#h-depot"), lots, live, worldRows);
   paintDates($("#h-dates"), symbols, live, worldRows, new Set(depotSyms));
   paintWatch($("#h-watch-body"), [...watch], live, worldRows);
+}
+
+// ---------------------------------------------------------------- Kandidaten: die ersten fünf der Liste, mit Bezug zum Depot
+async function paintCandidates(body, isCurrent) {
+  const key = strategyKey();
+  let d;
+  try { d = await api.candidates(key); } catch (e) {
+    if (isCurrent()) body.innerHTML = `<p class="muted dash-loading">Gerade nicht verfügbar. <a href="#/kandidaten">Erneut versuchen</a></p>`;
+    return;
+  }
+  if (!isCurrent()) return;
+  const tr = trOnly();
+  const all = d.kandidaten.filter((s) => !tr || s.tr);
+  const top = (readMix() ? mixSectors(all, 1) : all).slice(0, TOP_CANDIDATES);
+  const paint = (mix) => {
+    body.innerHTML = `
+      <p class="secondary" style="margin:4px 0 0;font-size:14px">${all.length ? `${F.int(all.length)} von ${F.int((tr ? d.funnel_tr : d.funnel).alle)} Aktien erfüllen gerade alle Pflichtkriterien` : "Gerade erfüllt keine Aktie alle Pflichtkriterien"}
+        (Strategie ${esc(STRATEGY_LABELS[key])}).</p>
+      ${top.length ? `<ul class="cand-list">${top.map((s) => candidateRow(s, { mix, trFilter: tr, compact: true })).join("")}</ul>` : ""}`;
+  };
+  paint(null);
+  trackBrowse(body, "Kandidaten", () => top.map((s) => [s.symbol, s.name]));
+  depotMix().then((mix) => { if (mix && isCurrent()) paint(mix); }).catch(() => {});
 }
 
 // ---------------------------------------------------------------- Depot: Wert, Veränderung heute und seit Kauf
@@ -231,7 +262,7 @@ function paintWatch(body, symbols, live, worldRows) {
   if (!symbols.length) {
     body.innerHTML = `<div class="dash-empty"><p class="muted">Noch leer. Merken Sie sich Kandidaten mit ☆ in der Weltauswahl oder mit
       „Zur Watchlist“ im Aktienprofil. Gute Startpunkte:</p>
-      <div class="preset-row" style="margin-top:0">${STARTER_PRESETS.map((n) => `<a class="btn" href="${esc(presetHref(n))}">${esc(n)}</a>`).join("")}</div></div>`;
+      <div class="preset-row" style="margin-top:0"><a class="btn primary" href="#/kandidaten">Kandidaten</a>${STARTER_PRESETS.map((n) => `<a class="btn" href="${esc(presetHref(n))}">${esc(n)}</a>`).join("")}</div></div>`;
     return;
   }
   const rows = symbols.map((sym) => ({ sym, q: live.get(sym), w: worldRows[sym] }));

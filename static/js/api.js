@@ -92,6 +92,7 @@ export const api = {
   worldStock: (sym) => request("GET", `/api/world/stock/${enc(sym)}`),
   worldStocks: (syms) => request("GET", `/api/world/stocks?s=${enc(syms.join(","))}`),
   worldStatus: () => request("GET", "/api/world/status"),
+  candidates: (strategy) => request("GET", `/api/kandidaten?strategie=${enc(strategy)}`),
   worldData: () => request("GET", "/api/world/data"),
   worldRefresh: () => request("POST", "/api/world/refresh"),
   watchlist: () => local(() => store.watchlist()),

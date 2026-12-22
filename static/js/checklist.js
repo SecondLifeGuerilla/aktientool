@@ -7,6 +7,7 @@ export const STRATEGY_LABELS = {
   earnings_growth: "Gewinnwachstum", dividend_growth: "Dividendenwachstum", dividend_income: "Dividendenertrag",
 };
 const SCORE_FIELD = { earnings_growth: "d_sc_eg", dividend_growth: "d_sc_dg", dividend_income: "d_sc_inc" };
+export const OUTLIER_GROWTH = 0.6; // wie analysis/kandidat.py
 const STORE_KEY = "tutorial"; // dort merkt sich das Tutorial die gewählte Strategie
 
 export function strategyKey() {
@@ -32,7 +33,8 @@ export function rowChecklist(r, key = strategyKey()) {
   add("Datenbasis", "Bilanzdaten über mindestens 5 Jahre", n(r.d_years) && r.d_years >= 4.8);
 
   add("Qualität", "Gewinnstabilität mindestens 0,75", r.d_loss ? false : short ? null : r.d_stab >= 0.75);
-  add("Qualität", "Gewinnwachstum mindestens 6 % pro Jahr", short || !n(r.d_growth) ? null : r.d_growth >= 0.06);
+  // über 60 % pro Jahr: fast immer ein Startwert nahe null (PTC: +155 %), das ist kein belastbares Wachstum
+  add("Qualität", "Gewinnwachstum mindestens 6 % pro Jahr", short || !n(r.d_growth) || r.d_growth > OUTLIER_GROWTH ? null : r.d_growth >= 0.06);
   add("Qualität", "Kapitalrendite (ROIC) mindestens 8 %", n(r.d_roic) ? r.d_roic >= 0.08 : null);
   add("Qualität", "Piotroski F-Score mindestens 5", n(r.d_pio) ? r.d_pio >= 5 : null);
   add("Qualität", "Schulden in höchstens 4 Jahren tilgbar", n(r.d_debt) ? r.d_debt <= 4 : null);
@@ -43,7 +45,7 @@ export function rowChecklist(r, key = strategyKey()) {
   } else {
     const unsure = !n(r.d_dev); // Kennzahl gerade eingebrochen oder kurze Historie
     add("Preis", "Kurs höchstens 10 % über dem fairen Wert", unsure ? null : r.d_dev <= 0.1);
-    add("Preis", "Erwartete Rendite mindestens 8 % pro Jahr", unsure || !n(r.d_exp) ? null : r.d_exp >= 0.08);
+    add("Preis", "Vorsichtig gerechnete Rendite mindestens 8 % pro Jahr", unsure || !n(r.d_exp_lo) ? null : r.d_exp_lo >= 0.08);
     add("Preis", "Keine Warnung vor einer Value-Falle", unsure || !n(r.d_warn) ? null : !r.d_trap);
   }
 

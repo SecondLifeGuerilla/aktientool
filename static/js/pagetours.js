@@ -15,12 +15,14 @@ export const PAGE_TOURS = [
   {
     key: "", short: "Übersicht", start: () => "#/", minutes: 1,
     summary: "Was die Startseite zeigt und wie Sie überall Hilfe bekommen.",
-    recap: ["Suchen geht mit Name, Ticker oder ISIN – von überall mit der Taste /", "Depot, Alarme, Termine und Watchlist stehen auf einen Blick hier",
+    recap: ["Die Kandidaten oben erfüllen gerade alle Pflichtkriterien", "Suchen geht mit Name, Ticker oder ISIN – von überall mit der Taste /", "Depot, Alarme, Termine und Watchlist stehen auf einen Blick hier",
       "„? Tour“ erklärt jede Seite, Basis/Profi blendet Details ein oder aus", "Taste ? zeigt alle Tastenkürzel"],
     steps: [
       { target: "#hero-search", title: "Aktie suchen", text: `<p>Name, Ticker oder ISIN eintippen, mit ↓ wählen, Enter öffnet das Profil. Die Suche oben in der
           Kopfzeile funktioniert genauso – auf jeder Seite, und die Taste <kbd>/</kbd> springt von überall hinein. Bei leerem Feld schlägt sie
           die zuletzt angesehenen Aktien vor.</p>`, tip: "Tippen Sie „Allianz“ und schauen Sie, was vorgeschlagen wird." },
+      { target: "#h-cand", title: "Kandidaten", text: `<p>Fünf Aktien aus verschiedenen Sektoren, die gerade ${term("kandidat", "alle Pflichtkriterien")} erfüllen,
+          mit dem, was dafür und was dagegen spricht. „Alle ansehen“ öffnet die ganze Liste.</p>` },
       { target: "#h-depot", title: "Depot heute", text: "<p>Wert Ihres Depots, Veränderung heute und seit dem Kauf, alles in Euro. Erfasst werden Käufe auf der Seite „Depot“.</p>" },
       { target: "#h-alerts", title: "Alarme", text: "<p>Ausgelöste und aktive Alarme. Das Tool prüft sie alle 30 Minuten, solange es läuft, und meldet sich mit einer Mitteilung.</p>" },
       { target: "#h-dates", title: "Nächste Termine", text: "<p>Quartalszahlen, Ex-Tage und Dividendenzahlungen Ihrer Watchlist- und Depotwerte.</p>" },
@@ -31,6 +33,21 @@ export const PAGE_TOURS = [
           Fachbegriffe mit gepunkteter Linie erklären sich beim Darüberfahren. Den ganzen Weg zur guten Aktie zeigt das Tutorial.</p>
           <p>Schneller geht vieles mit der Tastatur: <kbd>?</kbd> zeigt alle Kürzel, zum Beispiel <kbd>g</kbd> <kbd>w</kbd> für die Weltauswahl
           (auch unter „Mehr“ → Tastenkürzel).</p>` },
+    ],
+  },
+  {
+    key: "KANDIDATEN", short: "Kandidaten", start: () => "#/kandidaten", minutes: 1,
+    summary: "Die kurze Liste: Aktien, die alle Pflichtkriterien erfüllen.",
+    recap: ["Strategie wählen, dann die Liste von oben lesen", "Die Spalte „Dagegen“ zuerst prüfen", "„Abwarten“ ist gutes Futter für Watchlist und Alarme",
+      "Deutsche Aktien stehen meist unter „Kurze Historie“"],
+    steps: [
+      { target: "#ka-strategy", title: "Strategie", text: "<p>Gewinnwachstum, wachsende Dividende oder hohe Dividende: Danach richten sich die Kriterien. Die Wahl gilt im ganzen Tool.</p>" },
+      { target: () => $("#app .cand-funnel"), title: "Wie streng ist das?", text: `<p>Von links nach rechts: So viele Aktien überstehen jede Prüfung. Alle Schwellen erklärt
+          ${term("kandidat", "dieser Lexikon-Eintrag")}.</p>` },
+      { target: () => $("#app .cand-depot"), title: "Ihr Depot", text: "<p>Sind Ihre Käufe erfasst, steht hier die Verteilung nach Sektoren, und jeder Kandidat zeigt, was er daran ändert.</p>" },
+      { target: () => $("#app .cand-tabs"), title: "Drei Listen", text: `<p><b>Kandidaten</b> erfüllen alles. Bei <b>Abwarten</b> stimmt die Qualität, aber Preis oder Rückenwind noch nicht.
+          <b>Kurze Historie</b> ist eine Vorauswahl für Aktien mit weniger als 5 Jahren Bilanzdaten, darunter fast alle deutschen.</p>` },
+      { target: () => $("#ka-list .cand"), optional: true, title: "Dafür und dagegen", text: "<p>Die wichtigsten Gründe in Worten. Ein Klick auf den Namen öffnet das Profil, ☆ merkt die Aktie.</p>" },
     ],
   },
   {

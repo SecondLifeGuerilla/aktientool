@@ -3,6 +3,7 @@
 // Aufgaben und erkennt selbst, wann sie erledigt sind. Die Tour liest dafür nur das DOM der Seiten und ändert nichts daran;
 // sie schaltet lediglich für ihre Dauer auf die Profi-Ansicht, weil sie alle Bereiche zeigt.
 import { api } from "./api.js";
+import { OUTLIER_GROWTH } from "./checklist.js";
 import * as F from "./format.js";
 import { term } from "./glossary.js";
 import { setTourOverride } from "./mode.js";
@@ -413,7 +414,7 @@ const LESSONS = [
     summary: "Fairer Wert, erwartete Rendite und Reverse-DCF: Auch die beste Firma ist ein schlechtes Investment, wenn Sie zu viel bezahlen.",
     learn: ["womit das Tool bewertet", "fairer Wert und erwartete Rendite lesen", "Dividende prüfen, These notieren"],
     recap: ["Bewertet wird mit der stabilsten Kennzahl, gemessen an der eigenen Geschichte", "Kurs höchstens 10 % über dem fairen Wert",
-      "erwartete Rendite ab 8 % pro Jahr, sonst ist ein ETF einfacher", "Investment-These mit Verkaufsgrund aufschreiben"],
+      "vorsichtig gerechnete Rendite ab 8 % pro Jahr, sonst ist ein ETF einfacher", "Investment-These mit Verkaufsgrund aufschreiben"],
     steps: [
       {
         route: profileRoute, target: () => $("#sec-valuation .grid.tiles"), title: "Womit wird bewertet?",
@@ -655,8 +656,8 @@ function checklist(p, key) {
   add("Qualität", "Gewinnstabilität mindestens 0,75", q.loss_making ? false : short ? null : q.stability >= 0.75,
     q.loss_making ? `Verlust in ${q.losses} von ${q.count} Jahren` : F.isNum(q.stability) ? `${F.stability(q.stability)} · ${reliability(q.stability)}` : "–",
     short && F.isNum(q.stability) ? "kurze Historie, nicht beurteilbar" : "");
-  add("Qualität", "Gewinnwachstum mindestens 6 % pro Jahr", short || !F.isNum(q.growth) ? null : q.growth >= 0.06,
-    F.isNum(q.growth) ? `${F.signedPct(q.growth, 1)} p. a.` : "–");
+  add("Qualität", "Gewinnwachstum mindestens 6 % pro Jahr", short || !F.isNum(q.growth) || q.growth > OUTLIER_GROWTH ? null : q.growth >= 0.06,
+    F.isNum(q.growth) ? `${F.signedPct(q.growth, 1)} p. a.` : "–", q.growth > OUTLIER_GROWTH ? "durch niedrige Startwerte verzerrt" : "");
   const roic = f?.roic;
   add("Qualität", "Kapitalrendite (ROIC) mindestens 8 %", F.isNum(roic?.latest) ? roic.latest >= 0.08 : null, F.pct(roic?.latest, 1),
     roic?.reason ? esc(roic.reason) : roic?.latest >= 0.15 ? "Burggraben-Niveau" : "");
@@ -675,8 +676,8 @@ function checklist(p, key) {
     const unsure = v.dip_now || v.short_history;
     add("Preis", "Kurs höchstens 10 % über dem fairen Wert", unsure ? null : per.deviation <= 0.1,
       `${F.signedPct(per.deviation, 0)} · ${esc(per.rating?.label || "")}`, unsure ? "Einordnung unsicher" : `Durchschnitt ${v.default_period} Jahre`);
-    const er = v.expected?.by_period?.[v.default_period];
-    add("Preis", "Erwartete Rendite mindestens 8 % pro Jahr", unsure || !F.isNum(er) ? null : er >= 0.08, F.signedPct(er, 1), unsure ? "Einordnung unsicher" : "");
+    const er = v.expected?.cautious?.by_period?.[v.default_period];
+    add("Preis", "Vorsichtig gerechnete Rendite mindestens 8 % pro Jahr", unsure || !F.isNum(er) ? null : er >= 0.08, F.signedPct(er, 1), unsure ? "Einordnung unsicher" : "");
     // billig gemessen an der eigenen Vergangenheit, aber Wachstum, Schätzungen oder Kurs sprechen dagegen
     const trap = p.trap;
     add("Preis", TRAP_ITEM, unsure || !trap ? null : !trap.trap,
@@ -712,7 +713,9 @@ function checklist(p, key) {
   return items;
 }
 
-function rate(items) {
+// Das Urteil kommt vom Server (analysis/kandidat.py, Pflichtkriterien) und ist überall dasselbe: hier, im Profil und in
+// der Kandidatenliste. Die Punkte darunter zeigen, wo genau es hakt.
+function rate(items, p) {
   const checked = items.filter((i) => i.ok !== null);
   const passed = checked.filter((i) => i.ok).length;
   const share = checked.length ? passed / checked.length : 0;
@@ -738,13 +741,15 @@ function rate(items) {
   } else {
     verdict = ["serious", "Derzeit kein überzeugender Kandidat", "Zu viele Punkte sind nicht erfüllt. Suchen Sie in Ihrer Liste weiter."];
   }
+  const k = p?.kandidat?.[strategyKey()];
+  if (k) verdict = [k.status, k.label, k.text];
   const [status, label, text] = verdict;
   return { passed, checked: checked.length, unchecked: items.length - checked.length, status, label, text };
 }
 
 function checklistCompact(p) {
   const items = checklist(p, strategyKey());
-  const r = rate(items);
+  const r = rate(items, p);
   const misses = items.filter((i) => i.ok === false);
   return `<p>Alles aus den Lektionen 3 und 4 in einer Liste, für Ihre Strategie ${esc(strategy().label)}:</p>
     <p><b>${r.passed} von ${r.checked}</b> Punkten erfüllt · <span class="badge ${r.status}">${esc(r.label)}</span></p>
@@ -755,7 +760,7 @@ function checklistCompact(p) {
 
 function checklistHtml(p) {
   const items = checklist(p, strategyKey());
-  const r = rate(items);
+  const r = rate(items, p);
   const groups = [...new Set(items.map((i) => i.group))];
   const icon = (ok) => (ok === true ? ["ok", "✓", "erfüllt"] : ok === false ? ["no", "✗", "nicht erfüllt"] : ["na", "–", "nicht prüfbar"]);
   const rows = groups.map((g) => `<tr class="group"><td colspan="3">${esc(g)}</td></tr>${items.filter((i) => i.group === g).map((i) => {
@@ -864,12 +869,12 @@ const safe = (fn) => { try { return fn(); } catch (e) { return false; } };
 
 // Seiten, die ihren Inhalt nachladen: Erst wenn dieses Element da ist, gilt ein fehlender Bereich als „gibt es hier nicht“
 const READY = {
-  AKTIE: "#sec-verdict", WELT: "#w-rows tr", VERGLEICH: "#c-body .card, #c-body table", ALARME: "#a-rows tr",
+  AKTIE: "#sec-verdict", KANDIDATEN: "#ka-list", WELT: "#w-rows tr", VERGLEICH: "#c-body .card, #c-body table", ALARME: "#a-rows tr",
   TERMINE: "#k-body .card, #k-body table", DEPOT: "#depot-body .card, #depot-body table", "SCORE-CHECK": "#s-body .card",
   SCREENER: "#rows tr", WATCHLIST: "#rows tr", TRUSTS: "#h-body table", LEXIKON: ".lex-entry",
   CALLPUT: "#cp-tiles .tile, #cp-msg .notice, #cp-msg .card", HEBEL: "#hb-list .dl-table, #hb-list .notice, #hb-body .card",
 };
-const PAGE_NAMES = { "": "Übersicht", WELT: "Weltauswahl", VERGLEICH: "Vergleich", ALARME: "Alarme", TERMINE: "Termine", DEPOT: "Depot",
+const PAGE_NAMES = { "": "Übersicht", KANDIDATEN: "Kandidaten", WELT: "Weltauswahl", VERGLEICH: "Vergleich", ALARME: "Alarme", TERMINE: "Termine", DEPOT: "Depot",
   "SCORE-CHECK": "Score-Check", SCREENER: "Screener", WATCHLIST: "Watchlist", TRUSTS: "Trusts & Holdings", LEXIKON: "Lexikon",
   CALLPUT: "Call/Put-Rechner", HEBEL: "Optionsscheine & Knock-outs" };
 
@@ -1209,7 +1214,7 @@ const ROUTINE = [
   ["Sortieren und merken", () => "Nach erwarteter Rendite, ROIC oder Gesamt-Score sortieren und die interessantesten Treffer mit ☆ auf die Watchlist setzen."],
   ["Verstehen", () => "Im Profil „Was macht …?“ lesen. Nur weitermachen, wenn Sie das Geschäftsmodell in zwei Sätzen erklären können."],
   ["Qualität prüfen", () => "Datenbasis, Gewinnstabilität (ab 0,75) und Gewinnwachstum, dann ROIC, Piotroski und Tilgungsjahre als Gegenprobe, Scorecard Ihrer Strategie ab 7."],
-  ["Preis prüfen", () => "Kurs höchstens 10 % über dem fairen Wert, erwartete Rendite ab 8 % pro Jahr, Reverse-DCF plausibel."],
+  ["Preis prüfen", () => "Kurs höchstens 10 % über dem fairen Wert, vorsichtig gerechnete Rendite ab 8 % pro Jahr, Reverse-DCF plausibel."],
   ["Checkliste", () => 'Die <button class="linklike" type="button" data-jump="tut-check">Kauf-Checkliste</button> laufen lassen und jeden ✗ erklären können.'],
   ["Vergleichen", () => "Die zwei bis vier besten Kandidaten im Vergleich nebeneinanderstellen."],
   ["These notieren", () => "In den Notizen festhalten: Warum kaufen? Was müsste passieren, damit Sie verkaufen?"],
